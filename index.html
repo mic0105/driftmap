@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift Map｜可操作原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 外殼：任務列＋任務卡＋手機框。01.html、02.html 放在手機框裡輪流顯示，原始檔不用改。
+   要改任務文字：改下面 <script> 最上面的 TASKS。 */
+:root{--bg:#EEF0F6;--ink:#161827;--ink2:#5B6175;--ink3:#8A8FA3;--line:#E3E6EF;--brand:#4F5BD5;--brand7:#3F48B8;--tint:#EEF0FE;--tintLine:#D9DDFB}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 'Noto Sans TC',system-ui,sans-serif;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 12px}
+.bar h1{font-size:15px;margin:0 8px 0 0}
+.bar button{height:36px;padding:0 14px;border-radius:18px;border:2px solid var(--tintLine);background:#fff;color:var(--brand7);font:inherit;font-weight:500;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.bar .re{border-color:var(--line);color:var(--ink2)}
+.bar button:focus-visible,.card button:focus-visible{outline:3px solid #6E7BF2;outline-offset:2px}
+.main{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;gap:28px;padding:6px 16px 16px}
+.stage{flex:none;position:relative}
+.frame{position:absolute;left:10px;top:10px;width:390px;height:844px;border-radius:40px;overflow:hidden;background:#fff;box-shadow:0 0 0 10px #1D1C20,0 24px 40px rgba(22,24,39,.22);transform-origin:top left}
+.frame iframe{border:0;width:390px;height:844px;display:block;background:#fff}
+.card{width:340px;max-height:100%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px}
+.card .tag{font-size:12px;font-weight:700;color:var(--brand7);background:var(--tint);border-radius:6px;padding:2px 8px;display:inline-block}
+.card h2{font-size:17px;margin:8px 0 10px}
+.card h3{font-size:12px;color:var(--ink3);font-weight:700;margin:14px 0 4px;letter-spacing:.04em}
+.card p{margin:0}
+.now{background:var(--tint);border:1px solid var(--tintLine);border-radius:10px;padding:10px 12px;margin-top:12px}
+.now b{display:block;font-size:12px;color:var(--brand7);margin-bottom:2px}
+.data{margin:0;padding:0;list-style:none}
+.data li{display:flex;gap:8px;padding:5px 8px;border-radius:8px;color:var(--ink2)}
+.data li span:first-child{flex:none;width:64px;color:var(--ink3)}
+.data li.on{background:#FFF7E0;color:var(--ink);font-weight:500}
+.note{font-size:12px;color:var(--ink3);margin-top:6px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:500;color:var(--brand7)}
+details p,details ul{margin:6px 0 0;color:var(--ink2)}
+details ul{padding-left:18px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#161827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:820px){
+  .main{flex-direction:column;align-items:center;overflow:auto;gap:12px}
+  .card{width:min(430px,100%);order:-1;max-height:none}
+  .card .long{display:none}
+  .card.open .long{display:block}
+  .more{display:inline-block!important}
+}
+.more{display:none;margin-top:8px;border:0;background:none;color:var(--brand7);font:inherit;font-weight:500;padding:0;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="選擇任務">
+  <h1>Drift Map 原型</h1>
+  <span id="tabs"></span>
+  <button type="button" class="re" id="re">重新開始</button>
+</div>
+<div class="main">
+  <div class="stage" id="stage"><div class="frame" id="frame"><iframe id="screen" title="Drift Map 原型畫面"></iframe></div></div>
+  <aside class="card" id="card" aria-live="polite"></aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ======================= 要改任務內容，只改這一段 ======================= */
+
+// 行程頁（02）是固定的範例行程。任務 1 照這份資料填，前後才會對得上。
+const TRIP_DATA = [
+  { key: 'date',  label: '日期',   text: '12/18（五）出發，12/21（一）回程，大眾運輸' },
+  { key: 'hotel', label: '住宿',   text: '新宿 青葉飯店，12/18–12/21' },
+  { key: 'book',  label: '已預訂', text: '去程 BR198；12/19 18:00 澀谷 SKY 門票；12/19 20:30 炭之丘 燒肉 六本木' },
+  { key: 'pref',  label: '喜好',   text: '歷史人文、美食' },
+];
+
+const TASKS = [
+  {
+    id: 't1',
+    name: '任務 1',
+    title: '複製熱門行程，排出自己的東京行程',
+    file: '01.html',
+    scene: '你下個月要第一次去東京玩 4 天 3 夜。你不想從零開始排，想找一份別人排好的東京行程當起點。',
+    goal: '找到一份適合的東京行程，複製成你自己的行程，並讓系統依你的資料重新排好。',
+    showData: true,
+    // 依畫面上出現的文字切換「現在」這一段。由上往下比對，第一個符合的就用。
+    stages: [
+      { match: ['行程排好了', '正在幫你排行程'], data: null, now: '行程排好了！按「查看行程」，看看這份行程符不符合你當初選它的理由。' },
+      { match: ['最後確認'],                    data: null, now: '確認資料都對，就可以開始排行程。' },
+      { match: ['哪些地方吸引你'],              data: 'pref', now: '你喜歡歷史人文和美食，挑幾個吸引你的地方。' },
+      { match: ['有購票或預訂行程嗎'],          data: 'book', now: '把已經訂好的機票、門票和餐廳加進來。' },
+      { match: ['住宿訂了嗎'],                  data: 'hotel', now: '你已經訂好住宿了，把它加進來。' },
+      { match: ['告訴我們旅程的基本資訊'],      data: 'date', now: '填上這趟旅程的日期和交通方式。' },
+      { match: ['複製成我的行程'],              data: null, now: '這份行程最吸引你的是哪些地方？覺得適合，就複製成自己的行程。' },
+    ],
+    stageDefault: { data: null, now: '從首頁開始，找一份東京的行程當起點。' },
+    // 進到行程頁（02）之後顯示的文字
+    afterTrip: '這就是系統依你的資料重新排好的行程。邊看邊說說你的想法，看完可以點上方「任務 2」繼續。',
+    hint: ['首頁的「一鍵複製的精選行程」可以預覽別人排好的行程。', '預覽頁下方可以把行程複製成自己的。'],
+    can: ['首頁 → 精選行程預覽 → 複製成我的行程', '基本資訊、住宿、已預訂（截圖匯入或手動輸入）、旅行喜好、最後確認', '生成行程 → 查看行程'],
+    demo: ['「開始規劃」從零建立：可以操作到生成為止，看不到行程頁', '首頁其他精選行程、熱門景點、收藏、用戶分頁'],
+  },
+  {
+    id: 't2',
+    name: '任務 2',
+    title: '加入收藏的景點，調整成你滿意的樣子',
+    file: '02.html',
+    scene: '東京 4 天 3 夜的行程已經排好了，畫面停在第二天（12/19）。你之前在 IG 收藏了新宿御苑和唐吉訶德澀谷店，想把它們加進第二天。第二天晚上 6 點，你已經買了澀谷 SKY 的票。',
+    goal: '把這兩個地方加進第二天，而且澀谷 SKY 要趕得上，調整到你滿意為止。',
+    showData: false,
+    stages: [],
+    stageDefault: { data: null, now: '' },
+    hint: ['引導卡或右下角的「＋」都可以從收藏加入景點。', '加入後留意上方的行程壓力和紅色提示，行程助理可以幫你調整。', '套用後可以看「改了什麼」，不滿意也能復原。'],
+    can: ['從收藏加入：新宿御苑、唐吉訶德澀谷店（其他收藏景點只是示意）', '行程助理：建議、預覽、套用、復原', '第二天：刪除景點、拖曳、移到其他天、改停留時間', '地圖、總覽頁'],
+    demo: ['第二天以外的天數只能查看', '設定、會員、其他收藏景點'],
+  },
+  // 要暫時拿掉某個任務，加一行 enabled: false
+  {
+    id: 't3',
+    name: '任務 3',
+    title: '這天太空了，再加一個地方',
+    file: '02.html',
+    hash: 'c',
+    scene: '第三天（12/20）你只排了花園神社，中午就逛完了。人都已經在東京了，你不想這麼早回飯店。你喜歡歷史人文和美食。',
+    goal: '幫第三天再加一個合你口味的地方。',
+    showData: false,
+    stages: [],
+    stageDefault: { data: null, now: '' },
+    hint: ['留意上方的行程壓力。', '行程裡的空檔提示可以看推薦的地方，也可以從收藏挑。'],
+    can: ['第三天：空檔推薦、查看景點詳情、加入景點、復原'],
+    demo: ['其他天的調整、行程助理對話'],
+  },
+];
+
+// 行程頁（02）固定顯示的範例行程；寫在每個任務卡最下面
+const FIXED_NOTE = '行程頁是固定的範例行程（12/18–12/21），不會依輸入的資料改變。';
+
+// 01 裡會打開行程頁的按鈕（data-a）。按下時換成 02。
+const OPEN_TRIP_ACTIONS = ['viewTrip', 'openMine', 'tmSet'];
+// 只有複製「東京經典初訪」的行程才接到 02；看畫面上有沒有這幾個字
+const COPY_TRIP_WORDS = ['東京經典初訪'];
+// 02 行程頁上方的返回鍵：按鈕旁邊有這個標題才算（景點詳情頁的返回不攔）
+const TRIP_TITLE_IN_02 = '東京經典初訪';
+
+/* ======================= 以下是外殼的運作，平常不用改 ======================= */
+
+const $ = (id) => document.getElementById(id);
+const iframe = $('screen'), card = $('card');
+const tasks = TASKS.filter((t) => t.enabled !== false);
+let cur = tasks[0], inTrip = false, lastStage = null, timer = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+
+function renderTabs() {
+  $('tabs').innerHTML = tasks.map((t) => `<button type="button" data-t="${t.id}" aria-pressed="${t === cur}">${esc(t.name)}</button>`).join(' ');
+}
+
+function renderCard(stage) {
+  const t = cur;
+  const dataRows = t.showData ? `<h3>旅程資料（照這份填，行程頁才會對得上）</h3><ul class="data">${TRIP_DATA.map((d) => `<li class="${stage && stage.data === d.key ? 'on' : ''}"><span>${esc(d.label)}</span><span>${esc(d.text)}</span></li>`).join('')}</ul>` : '';
+  const nowText = inTrip && t.afterTrip ? t.afterTrip : (stage && stage.now);
+  card.innerHTML = `
+    <span class="tag">${esc(t.name)}</span>
+    <h2>${esc(t.title)}</h2>
+    <h3>情境</h3><p>${esc(t.scene)}</p>
+    <h3>目標</h3><p>${esc(t.goal)}</p>
+    ${nowText ? `<div class="now"><b>現在</b>${esc(nowText)}</div>` : ''}
+    <button class="more" type="button" id="more">${card.classList.contains('open') ? '收起' : '看完整任務說明'}</button>
+    <div class="long">
+      ${dataRows}
+      <details><summary>卡住了？看提示</summary><ul>${t.hint.map((h) => `<li>${esc(h)}</li>`).join('')}</ul></details>
+      <details><summary>哪些可以操作、哪些只是示意</summary>
+        <p><b>可以操作</b></p><ul>${t.can.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
+        ${t.demo.length ? `<p><b>只是示意</b>（點了會跳提示）</p><ul>${t.demo.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+      </details>
+      <p class="note">${esc(FIXED_NOTE)}</p>
+    </div>`;
+  const m = $('more'); if (m) m.onclick = () => { card.classList.toggle('open'); renderCard(stage); };
+}
+
+function pickStage() {
+  if (inTrip) return { key: 'trip' };
+  let text = '';
+  try { const d = iframe.contentDocument; text = (d.getElementById('app') || d.body).innerText || ''; } catch (e) {}
+  for (const s of cur.stages) if (s.match.some((w) => text.includes(w))) return s;
+  return cur.stageDefault;
+}
+function tick() {
+  const s = pickStage();
+  if (s !== lastStage) { lastStage = s; renderCard(s.key === 'trip' ? null : s); }
+}
+
+function load(file, hash) {
+  inTrip = file === '02.html';
+  lastStage = null;
+  iframe.src = file + '?v=' + Date.now() + (hash ? '#' + hash : '');
+}
+
+function start(task) {
+  cur = task;
+  renderTabs();
+  load(task.file, task.hash);
+  tick();
+}
+
+// 讓 01、02 的手機畫面填滿外殼的手機框
+const CSS_01 = 'html,body{background:#fff!important}';
+const CSS_02 = '.bar{display:none!important}.stage{padding:0!important;display:block!important}' +
+  '#fit{width:390px!important;height:844px!important;overflow:hidden!important}' +
+  '#phone{transform:none!important;left:-10px!important;top:-10px!important;filter:none!important}';
+
+iframe.addEventListener('load', () => {
+  let w, d;
+  try { w = iframe.contentWindow; d = iframe.contentDocument; } catch (e) { return; }
+  const st = d.createElement('style');
+  st.textContent = inTrip ? CSS_02 : CSS_01;
+  d.head.appendChild(st);
+
+  w.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('[data-a],[aria-label="返回"]');
+    if (!el) return;
+    if (!inTrip && el.dataset && OPEN_TRIP_ACTIONS.includes(el.dataset.a)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const scope = el.dataset.a === 'viewTrip' ? (d.getElementById('app') || d.body) : (el.closest('[class*="trip"]') || el);
+      const isCopy = COPY_TRIP_WORDS.some((x) => (scope.innerText || '').includes(x));
+      if (isCopy) { load('02.html'); tick(); }
+      else toast('從零建立的流程示意到生成為止。完整的行程頁，請從「任務 1」複製熱門行程體驗。');
+      return;
+    }
+    if (inTrip && el.getAttribute('aria-label') === '返回') {
+      const bar = el.parentElement;
+      if (bar && (bar.textContent || '').includes(TRIP_TITLE_IN_02)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        start(tasks[0]);
+      }
+    }
+  }, true);
+});
+
+// 依視窗高度縮放手機
+function fit() {
+  const stage = $('stage'), frame = $('frame');
+  const narrow = innerWidth <= 820;
+  const availH = innerHeight - document.querySelector('.bar').offsetHeight - 24;
+  const availW = narrow ? innerWidth - 32 : innerWidth - 32 - 340 - 28;
+  const k = Math.min(1, availH / 864, availW / 410);
+  frame.style.transform = `scale(${k})`;
+  frame.style.left = (10 * k) + 'px'; frame.style.top = (10 * k) + 'px';
+  stage.style.width = (410 * k) + 'px'; stage.style.height = (864 * k) + 'px';
+}
+addEventListener('resize', fit);
+
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) start(tasks.find((t) => t.id === b.dataset.t)); });
+$('re').addEventListener('click', () => start(cur));
+
+fit();
+start(tasks[0]);
+setInterval(tick, 500);
+</script>
+</body>
+</html>
