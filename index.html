@@ -160,6 +160,7 @@ function renderCard(stage) {
   const t = cur;
   const dataRows = t.showData ? `<h3>旅程資料（照這份填，行程頁才會對得上）</h3><ul class="data">${TRIP_DATA.map((d) => `<li class="${stage && stage.data === d.key ? 'on' : ''}"><span>${esc(d.label)}</span><span>${esc(d.text)}</span></li>`).join('')}</ul>` : '';
   const nowText = inTrip && t.afterTrip ? t.afterTrip : (stage && stage.now);
+  const openIdx = [...card.querySelectorAll('details')].map((x, i) => (x.open ? i : -1)).filter((i) => i >= 0);
   card.innerHTML = `
     <span class="tag">${esc(t.name)}</span>
     <h2>${esc(t.title)}</h2>
@@ -176,11 +177,13 @@ function renderCard(stage) {
       </details>
       <p class="note">${esc(FIXED_NOTE)}</p>
     </div>`;
+  card.querySelectorAll('details').forEach((x, i) => { if (openIdx.includes(i)) x.open = true; });
   const m = $('more'); if (m) m.onclick = () => { card.classList.toggle('open'); renderCard(stage); };
 }
 
+const TRIP_STAGE = { key: 'trip' };
 function pickStage() {
-  if (inTrip) return { key: 'trip' };
+  if (inTrip) return TRIP_STAGE;
   let text = '';
   try { const d = iframe.contentDocument; text = (d.getElementById('app') || d.body).innerText || ''; } catch (e) {}
   for (const s of cur.stages) if (s.match.some((w) => text.includes(w))) return s;
@@ -191,10 +194,22 @@ function tick() {
   if (s !== lastStage) { lastStage = s; renderCard(s.key === 'trip' ? null : s); }
 }
 
+let loadId = 0;
 function load(file, hash) {
   inTrip = file === '02.html';
   lastStage = null;
-  iframe.src = file + '?v=' + Date.now() + (hash ? '#' + hash : '');
+  const id = ++loadId, v = 'v=' + Date.now();
+  iframe.style.visibility = 'hidden';
+  iframe.src = file + '?' + v + (hash ? '#' + hash : '');
+  // 不等圖片、字型載完：頁面一解析完就套樣式，再顯示，避免露出 01／02 原本的外框和任務列
+  const poll = setInterval(() => {
+    if (id !== loadId) return clearInterval(poll);
+    let d; try { d = iframe.contentDocument; } catch (e) { return; }
+    if (!d || !d.location.href.includes(v) || d.readyState === 'loading' || !d.head) return;
+    clearInterval(poll);
+    prepare(iframe.contentWindow, d);
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (id === loadId) iframe.style.visibility = 'visible'; }));
+  }, 20);
 }
 
 function start(task) {
@@ -210,9 +225,9 @@ const CSS_02 = '.bar{display:none!important}.stage{padding:0!important;display:b
   '#fit{width:390px!important;height:844px!important;overflow:hidden!important}' +
   '#phone{transform:none!important;left:-10px!important;top:-10px!important;filter:none!important}';
 
-iframe.addEventListener('load', () => {
-  let w, d;
-  try { w = iframe.contentWindow; d = iframe.contentDocument; } catch (e) { return; }
+function prepare(w, d) {
+  if (d.__shellReady) return;
+  d.__shellReady = true;
   const st = d.createElement('style');
   st.textContent = inTrip ? CSS_02 : CSS_01;
   d.head.appendChild(st);
@@ -236,7 +251,7 @@ iframe.addEventListener('load', () => {
       }
     }
   }, true);
-});
+}
 
 // 依視窗高度縮放手機
 function fit() {
