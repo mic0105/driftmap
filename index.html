@@ -23,32 +23,43 @@ body{background:var(--bg);color:var(--ink);font:14px/1.6 'Noto Sans TC',system-u
 .stage{flex:none;position:relative}
 .frame{position:absolute;left:10px;top:10px;width:390px;height:844px;border-radius:40px;overflow:hidden;background:#fff;box-shadow:0 0 0 10px #1D1C20,0 24px 40px rgba(22,24,39,.22);transform-origin:top left}
 .frame iframe{border:0;width:390px;height:844px;display:block;background:#fff}
-.card{width:340px;max-height:100%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px}
-.card .tag{font-size:12px;font-weight:700;color:var(--brand7);background:var(--tint);border-radius:6px;padding:2px 8px;display:inline-block}
-.card h2{font-size:17px;margin:8px 0 10px}
-.card h3{font-size:12px;color:var(--ink3);font-weight:700;margin:14px 0 4px;letter-spacing:.04em}
+/* 任務卡：標題 → 情境（段落＋條列）→ 目標 → 摺疊（操作範圍、提示） */
+.card{width:340px;max-height:100%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:0}
 .card p{margin:0}
-.now{background:var(--tint);border:1px solid var(--tintLine);border-radius:10px;padding:10px 12px;margin-top:12px}
-.now b{display:block;font-size:12px;color:var(--brand7);margin-bottom:2px}
-.data{margin:0;padding:0;list-style:none}
-.data li{display:flex;gap:8px;padding:5px 8px;border-radius:8px;color:var(--ink2)}
-.data li span:first-child{flex:none;width:64px;color:var(--ink3)}
-.data li.on{background:#FFF7E0;color:var(--ink);font-weight:500}
-.note{font-size:12px;color:var(--ink3);margin-top:6px}
-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-summary{cursor:pointer;font-weight:500;color:var(--brand7)}
-details p,details ul{margin:6px 0 0;color:var(--ink2)}
-details ul{padding-left:18px}
+.layer{padding:14px 18px}
+.layer+.layer{border-top:1px solid var(--line)}
+.card .tag{font-size:12px;font-weight:700;color:var(--brand7);background:var(--tint);border-radius:6px;padding:2px 8px;display:inline-block}
+.card h2{font-size:17px;line-height:1.45;margin:8px 0 0;font-weight:700}
+.card h3{font-size:13px;font-weight:700;color:var(--ink);margin:0 0 4px}
+.story{font-size:13px;line-height:1.55}
+.hl{border-radius:4px;padding:1px 2px;margin:0 -2px;transition:background .2s}
+.hl.on{background:#FFF7E0;box-shadow:0 0 0 1px #F3DFA2;font-weight:500}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{position:relative;font-size:13px;line-height:1.4;padding:2px 8px 2px 20px;margin:0 -8px;border-radius:8px;border:1px solid transparent;transition:background .2s}
+.rows li::before{content:'';position:absolute;left:8px;top:9px;width:5px;height:5px;border-radius:50%;background:var(--ink3)}
+.rows li.on{background:#FFF7E0;border-color:#F3DFA2;font-weight:500}
+.rows li.on::before{background:#8A6A00}
+.grp+.grp{margin-top:12px}
+.sub{font-size:12px;color:var(--ink3);margin-top:6px!important}
+.goal{background:var(--tint);border-radius:10px;padding:10px 12px;font-weight:500}
+.tl{padding:12px 18px;border-top:1px solid var(--line)}
+.tl summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:flex-start}
+.tl summary::-webkit-details-marker{display:none}
+.tl summary:focus-visible{outline:3px solid #6E7BF2;outline-offset:2px;border-radius:6px}
+.tl .ch{flex:none;width:14px;color:var(--brand7);font-size:12px;line-height:22px;transition:transform .15s}
+.tl[open] .ch{transform:rotate(90deg)}
+.tl .t{color:var(--brand7);font-weight:700}
+.tl .key{display:block;font-size:12px;color:var(--ink2);line-height:1.5}
+.tl[open] .key{display:none}
+.tl .in{margin:6px 0 0 22px;color:var(--ink2)}
+.tl .in b{display:block;font-size:12px;font-weight:700;color:var(--ink);margin-top:6px}
+.tl ul{margin:2px 0 0;padding-left:18px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#161827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:820px){
   .main{flex-direction:column;align-items:center;overflow:auto;gap:12px}
-  .card{width:min(430px,100%);order:-1;max-height:none}
-  .card .long{display:none}
-  .card.open .long{display:block}
-  .more{display:inline-block!important}
+  .card{width:min(430px,100%);order:-1;max-height:none;flex:none}
 }
-.more{display:none;margin-top:8px;border:0;background:none;color:var(--brand7);font:inherit;font-weight:500;padding:0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -66,74 +77,81 @@ details ul{padding-left:18px}
 <script>
 /* ======================= 要改任務內容，只改這一段 ======================= */
 
-// 行程頁（02）是固定的範例行程。任務 1 照這份資料填，前後才會對得上。
-const TRIP_DATA = [
-  { key: 'date',  label: '日期',   text: '12/18（五）出發，12/21（一）回程，大眾運輸' },
-  { key: 'hotel', label: '住宿',   text: '新宿 青葉飯店，12/18–12/21' },
-  { key: 'book',  label: '已預訂', text: '去程 BR198；12/19 18:00 澀谷 SKY 門票；12/19 20:30 炭之丘 燒肉 六本木' },
-  { key: 'pref',  label: '喜好',   text: '歷史人文、美食' },
-];
-
+/* 每個任務的欄位：
+   name   任務列和任務卡上的名稱      title  任務卡標題
+   story  「這趟旅行」那段話。字串照原樣顯示；['key', '文字'] 會在走到對應步驟時反白
+   lists  條列區塊：label 小標、items 每列 ['key', '文字']（key 可留空 ''）、note 下方小字
+   goal   目標
+   scope  「可以操作的範圍」：key 收起時顯示的一行重點、can 可以操作、demo 只是示意
+   hint   「卡住了？看提示」
+   stages 依手機畫面上的文字決定現在走到哪一步（data 要反白的 key）。由上往下比對，第一個符合的就用 */
 const TASKS = [
   {
     id: 't1',
     name: '任務 1',
-    title: '複製熱門行程，排出自己的東京行程',
+    title: '參考熱門行程，排出你的東京行程',
     file: '01.html',
-    scene: '你下個月要第一次去東京玩 4 天 3 夜。你不想從零開始排，想找一份別人排好的東京行程當起點。',
-    goal: '找到一份適合的東京行程，複製成你自己的行程，並讓系統依你的資料重新排好。',
-    showData: true,
-    // 依畫面上出現的文字切換「現在」這一段。由上往下比對，第一個符合的就用。
-    stages: [
-      { match: ['行程排好了', '正在幫你排行程'], data: null, now: '行程排好了！按「查看行程」，看看這份行程符不符合你當初選它的理由。' },
-      { match: ['最後確認'],                    data: null, now: '確認資料都對，就可以開始排行程。' },
-      { match: ['哪些地方吸引你'],              data: 'pref', now: '你喜歡歷史人文和美食，挑幾個吸引你的地方。' },
-      { match: ['有購票或預訂行程嗎'],          data: 'book', now: '把已經訂好的機票、門票和餐廳加進來。' },
-      { match: ['住宿訂了嗎'],                  data: 'hotel', now: '你已經訂好住宿了，把它加進來。' },
-      { match: ['告訴我們旅程的基本資訊'],      data: 'date', now: '填上這趟旅程的日期和交通方式。' },
-      { match: ['複製成我的行程'],              data: null, now: '這份行程最吸引你的是哪些地方？覺得適合，就複製成自己的行程。' },
+    story: ['你和朋友 ', ['date', '12/18（五）到 12/21（一）要去東京自由行 4 天 3 夜'], '。這是你第一次去，想看看經典景點；平常旅遊', ['pref', '喜歡吃美食、了解當地的歷史人文'], '。'],
+    lists: [
+      { label: '已經訂好', items: [['hotel', '住宿：新宿青葉飯店'], ['book', '去程機票'], ['book', '澀谷 SKY 門票'], ['book', '炭之丘 燒肉 六本木']], note: '訂單截圖都在手機相簿裡' },
     ],
-    stageDefault: { data: null, now: '從首頁開始，找一份東京的行程當起點。' },
-    // 進到行程頁（02）之後顯示的文字
-    afterTrip: '這就是系統依你的資料重新排好的行程。邊看邊說說你的想法，看完可以點上方「任務 2」繼續。',
+    goal: '參考一份現成的行程生成你的行程，看看訂了 SKY 和燒肉的那天排得怎麼樣。',
+    scope: {
+      key: '從首頁開始，可以一路操作到看完行程',
+      can: ['首頁的精選行程：預覽、複製成自己的行程', '填資料：基本資訊、住宿、已預訂（截圖匯入或手動輸入）、旅行喜好', '生成行程、查看行程'],
+      demo: ['「開始規劃」從零建立：可以操作到生成為止，看不到行程頁', '首頁其他精選行程、熱門景點、收藏、用戶分頁'],
+    },
     hint: ['首頁的「一鍵複製的精選行程」可以預覽別人排好的行程。', '預覽頁下方可以把行程複製成自己的。'],
-    can: ['首頁 → 精選行程預覽 → 複製成我的行程', '基本資訊、住宿、已預訂（截圖匯入或手動輸入）、旅行喜好、最後確認', '生成行程 → 查看行程'],
-    demo: ['「開始規劃」從零建立：可以操作到生成為止，看不到行程頁', '首頁其他精選行程、熱門景點、收藏、用戶分頁'],
+    stages: [
+      { match: ['行程排好了', '正在幫你排行程'], data: null },
+      { match: ['最後確認'],                    data: null },
+      { match: ['哪些地方吸引你'],              data: 'pref' },
+      { match: ['有購票或預訂行程嗎'],          data: 'book' },
+      { match: ['住宿訂了嗎'],                  data: 'hotel' },
+      { match: ['告訴我們旅程的基本資訊'],      data: 'date' },
+    ],
+    stageDefault: { data: null },
   },
   {
     id: 't2',
     name: '任務 2',
-    title: '加入收藏的景點，調整成你滿意的樣子',
+    title: '把想去的地方加進第二天',
     file: '02.html',
-    scene: '東京 4 天 3 夜的行程已經排好了，畫面停在第二天（12/19）。你之前在 IG 收藏了新宿御苑和唐吉訶德澀谷店，想把它們加進第二天。第二天晚上 6 點，你已經買了澀谷 SKY 的票。',
-    goal: '把這兩個地方加進第二天，而且澀谷 SKY 要趕得上，調整到你滿意為止。',
-    showData: false,
-    stages: [],
-    stageDefault: { data: null, now: '' },
+    story: ['東京 4 天 3 夜的行程已經排好了，現在看的是第二天（12/19）。你之前已經收藏了兩個地方，想在這天一起去。'],
+    lists: [
+      { label: '想加進去', items: [['', '新宿御苑'], ['', '唐吉訶德澀谷店']] },
+      { label: '這天已經訂好', items: [['', '18:00 澀谷 SKY'], ['', '20:30 炭之丘 燒肉 六本木']] },
+    ],
+    goal: '把這兩個地方加進第二天，並調整到你滿意為止。',
+    scope: {
+      key: '只有第二天可以調整，其他天只能查看',
+      can: ['第二天可以自由調整：從收藏加入景點、刪除、拖曳排序、移到其他天、改停留時間、問行程助理', '其他天、總覽、地圖：可以查看、點開景點詳情、收藏'],
+      demo: ['其他天的調整（加入、刪除、排序）', '新宿御苑、唐吉訶德以外的收藏景點', '設定、會員'],
+    },
     hint: ['引導卡或右下角的「＋」都可以從收藏加入景點。', '加入後留意上方的行程壓力和紅色提示，行程助理可以幫你調整。', '套用後可以看「改了什麼」，不滿意也能復原。'],
-    can: ['從收藏加入：新宿御苑、唐吉訶德澀谷店（其他收藏景點只是示意）', '行程助理：建議、預覽、套用、復原', '第二天：刪除景點、拖曳、移到其他天、改停留時間', '地圖、總覽頁'],
-    demo: ['第二天以外的天數只能查看', '設定、會員、其他收藏景點'],
+    stages: [],
+    stageDefault: { data: null },
   },
   // 要暫時拿掉某個任務，加一行 enabled: false
   {
     id: 't3',
-    name: '任務 3',
-    title: '這天太空了，再加一個地方',
+    name: '情境：行程太鬆',
+    title: '幫第三天再加一個地方',
     file: '02.html',
     hash: 'c',
-    scene: '第三天（12/20）你只排了花園神社，中午就逛完了。人都已經在東京了，你不想這麼早回飯店。你喜歡歷史人文和美食。',
+    story: ['現在看的是第三天（12/20）。這天只排了一個地方，中午就逛完了。人都已經在東京了，你不想這麼早回飯店。'],
+    lists: [],
     goal: '幫第三天再加一個合你口味的地方。',
-    showData: false,
-    stages: [],
-    stageDefault: { data: null, now: '' },
+    scope: {
+      key: '只有第三天可以加景點',
+      can: ['第三天：加入景點、查看景點詳情、復原'],
+      demo: ['其他天', '行程助理對話'],
+    },
     hint: ['留意上方的行程壓力。', '行程裡的空檔提示可以看推薦的地方，也可以從收藏挑。'],
-    can: ['第三天：空檔推薦、查看景點詳情、加入景點、復原'],
-    demo: ['其他天的調整、行程助理對話'],
+    stages: [],
+    stageDefault: { data: null },
   },
 ];
-
-// 行程頁（02）固定顯示的範例行程；寫在每個任務卡最下面
-const FIXED_NOTE = '行程頁是固定的範例行程（12/18–12/21），不會依輸入的資料改變。';
 
 // 01 裡會打開行程頁的按鈕（data-a）。按下時換成 02。
 const OPEN_TRIP_ACTIONS = ['viewTrip', 'openMine', 'tmSet'];
@@ -158,27 +176,44 @@ function renderTabs() {
 
 function renderCard(stage) {
   const t = cur;
-  const dataRows = t.showData ? `<h3>旅程資料（照這份填，行程頁才會對得上）</h3><ul class="data">${TRIP_DATA.map((d) => `<li class="${stage && stage.data === d.key ? 'on' : ''}"><span>${esc(d.label)}</span><span>${esc(d.text)}</span></li>`).join('')}</ul>` : '';
-  const nowText = inTrip && t.afterTrip ? t.afterTrip : (stage && stage.now);
-  const openIdx = [...card.querySelectorAll('details')].map((x, i) => (x.open ? i : -1)).filter((i) => i >= 0);
+  const on = stage && stage.data; // 現在要反白的 key（在行程頁時沒有）
+  // 每 0.5 秒重畫時保留點開的區塊；換任務時才全部收起
+  const openIdx = card.dataset.t !== t.id ? [] : [...card.querySelectorAll('details')].map((x, i) => (x.open ? i : -1)).filter((i) => i >= 0);
+  card.dataset.t = t.id;
+  const ul = (arr) => `<ul>${arr.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>`;
+
+  const story = (t.story || []).map((s) => (typeof s === 'string' ? esc(s)
+    : `<span class="hl${s[0] === on ? ' on' : ''}">${esc(s[1])}</span>`)).join('');
+
+  // 所有條列放在同一個區塊裡，中間不畫分隔線
+  const groups = (t.lists || []).map((l) => `
+    <div class="grp">
+      <h3>${esc(l.label)}</h3>
+      <ul class="rows">${l.items.map(([k, x]) => `<li class="${k && k === on ? 'on' : ''}">${esc(x)}</li>`).join('')}</ul>
+      ${l.note ? `<p class="sub">${esc(l.note)}</p>` : ''}
+    </div>`).join('');
+  const lists = groups ? `<section class="layer">${groups}</section>` : '';
+
+  const sc = t.scope;
+  const scope = sc ? `
+    <details class="tl"><summary><span class="ch" aria-hidden="true">▶</span><span><span class="t">可以操作的範圍</span><span class="key">${esc(sc.key)}</span></span></summary>
+      <div class="in">
+        <b>可以操作</b>${ul(sc.can)}
+        ${sc.demo && sc.demo.length ? `<b>只是示意（點了會跳提示）</b>${ul(sc.demo)}` : ''}
+      </div>
+    </details>` : '';
+  const hint = t.hint && t.hint.length ? `
+    <details class="tl"><summary><span class="ch" aria-hidden="true">▶</span><span class="t">卡住了？看提示</span></summary>
+      <div class="in">${ul(t.hint)}</div>
+    </details>` : '';
+
   card.innerHTML = `
-    <span class="tag">${esc(t.name)}</span>
-    <h2>${esc(t.title)}</h2>
-    <h3>情境</h3><p>${esc(t.scene)}</p>
-    <h3>目標</h3><p>${esc(t.goal)}</p>
-    ${nowText ? `<div class="now"><b>現在</b>${esc(nowText)}</div>` : ''}
-    <button class="more" type="button" id="more">${card.classList.contains('open') ? '收起' : '看完整任務說明'}</button>
-    <div class="long">
-      ${dataRows}
-      <details><summary>卡住了？看提示</summary><ul>${t.hint.map((h) => `<li>${esc(h)}</li>`).join('')}</ul></details>
-      <details><summary>哪些可以操作、哪些只是示意</summary>
-        <p><b>可以操作</b></p><ul>${t.can.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-        ${t.demo.length ? `<p><b>只是示意</b>（點了會跳提示）</p><ul>${t.demo.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
-      </details>
-      <p class="note">${esc(FIXED_NOTE)}</p>
-    </div>`;
+    <section class="layer"><span class="tag">${esc(t.name)}</span><h2>${esc(t.title)}</h2></section>
+    <section class="layer"><h3>這趟旅行</h3><p class="story">${story}</p></section>
+    ${lists}
+    <section class="layer"><h3>目標</h3><p class="goal">${esc(t.goal)}</p></section>
+    ${scope}${hint}`;
   card.querySelectorAll('details').forEach((x, i) => { if (openIdx.includes(i)) x.open = true; });
-  const m = $('more'); if (m) m.onclick = () => { card.classList.toggle('open'); renderCard(stage); };
 }
 
 const TRIP_STAGE = { key: 'trip' };
